@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const path = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const url = 'file://' + path.join(__dirname, '..', 'index.html');
+const url = 'file://' + path.join(__dirname, '..', 'public', 'index.html');
 const shots = path.join(__dirname, '..', 'screenshots');
 fs.mkdirSync(shots, { recursive: true });
 

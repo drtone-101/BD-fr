@@ -1,13 +1,11 @@
-// Run: node --test tests/rules.test.js   (from the folder that contains index.html)
-// Loads the <script id="core"> block from index.html, so it tests exactly what ships.
+// Run: npm test   — loads public/core.js, the same rules file the browser and the server use.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const core = /<script id="core">([\s\S]*?)<\/script>/.exec(html)[1];
+const core = fs.readFileSync(path.join(__dirname, '..', 'public', 'core.js'), 'utf8');
 
 function fresh(nowIso = '2026-12-17T03:00:00Z') { // 10:00 Bangkok
   const ctx = { Intl, Date, Math, JSON, Object, Array, String, Number, RegExp, Error, Set, console };

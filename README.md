@@ -1,16 +1,27 @@
-# WAG Franchise Tracker (v1, Phase 1)
+# WAG Franchise Tracker (BD-fr)
 
-เปิดไฟล์ `index.html` ด้วย Chrome/Edge (ดับเบิลคลิกได้เลย ไม่ต้องติดตั้งอะไร ใช้ offline ได้)
+เครื่องมือภายในทีม BD ของ Lodon Wash & GO สำหรับติดตามลูกค้าแฟรนไชส์ (lead → แฟรนไชซี)
 
-- ข้อมูลเก็บใน localStorage ของเบราว์เซอร์เครื่องนั้น ไม่แชร์ข้ามเครื่อง → กด Export JSON สำรองสม่ำเสมอ
-- ครั้งแรกจะมีข้อมูลตัวอย่าง (ป้าย DEMO) กด "ล้างข้อมูลตัวอย่าง" ก่อนใช้จริง
-- คีย์ลัด: `/` = ค้นหา, `n` = เพิ่มลูกค้า (BD), `Esc` = ปิดหน้าต่าง
+## 2 โหมด จากโค้ดชุดเดียวกัน
+| โหมด | เปิดอย่างไร | ข้อมูลอยู่ที่ | สิทธิ์ |
+|---|---|---|---|
+| **Server** (ใช้จริง) | URL บน Vercel | Neon Postgres (ข้อมูลชุดเดียวกันทุกคน) | login ด้วย Neon Auth, บทบาทมาจากตาราง `app_user`, server ตรวจทุกการแก้ไข |
+| **Local** (ทดลอง/offline) | ดับเบิลคลิก `public/index.html` | localStorage ของเครื่องนั้น | สลับบทบาทบนหน้าจอ (ไม่ใช่ security) |
+
+## เพิ่มผู้ใช้ (server mode)
+1. รัน `db/add-user.sql` ใน Neon SQL editor (ใส่ชื่อ, บทบาท BD/MKT/CS, อีเมล)
+2. ให้ผู้ใช้เปิดเว็บ → "ลงทะเบียนครั้งแรก" ด้วยอีเมลเดียวกัน → กรอกรหัสยืนยันจากอีเมล
+3. ถอนสิทธิ์: `update app_user set is_active = false where email = '...'`
+
+## Environment variables (Vercel)
+- `DATABASE_URL` — Neon pooled connection string (secret)
+- `NEON_AUTH_BASE_URL` — Neon Auth base URL (also hard-coded in `vercel.json` rewrite `/auth/*`)
 
 ## Tests
-- Business rules + acceptance criteria: `node --test tests/rules.test.js` (Node 18+)
-- UI end-to-end (headless Chrome, needs Playwright): `node tests/e2e.js`
+- `npm test` — business rules (PRD §7, §10) + server permission tests
+- `node tests/e2e.js` — UI end-to-end in headless Chrome (needs Playwright), local mode
 
-## Code map (inside index.html)
-- `<script id="core">` — `ENUMS`, `Rules` (BR-01..13), `CSV`, `Demo`, `createDataStore()` (the only module touching storage; swap for an API later)
-- `<script id="ui">` — screens: list, detail, add/edit, import/export, trash
-- `:root` CSS variables — WAG brand tokens
+## Code map
+- `public/core.js` — enums, `Rules` (BR-01..13), `Stats`, `CSV`, `createDataStore()`; used by browser **and** server
+- `public/app.js` — screens + `mutate()` (local DataStore or `/api/op`)
+- `lib/server.js` — JWT verify (JWKS), load/save Postgres, `runOp()`

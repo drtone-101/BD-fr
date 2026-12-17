@@ -1,5 +1,21 @@
 # CHANGELOG — WAG Franchise Tracker
 
+## v2.0.0 — 2026-12-17 (Phase 3: shared database + real login)
+Approved by the user to move beyond Phase 1. Two run modes from the same code:
+- **Server mode** (Vercel + Neon): real login with Neon Auth (email + password, email verified by OTP). Roles come from the database and every write is re-checked on the server with the same `core.js` rules.
+- **Local mode** (open `public/index.html` as a file): unchanged v1 behaviour with localStorage and the role switcher.
+
+### Data model
+- Postgres tables `franchise_account`, `activity` follow PRD section 11 field names and enums (CHECK constraints). Timestamps are `timestamptz`.
+- `user` is stored as table `app_user` with the PRD fields (`user_id`, `display_name`, `role`, `is_head`) **plus new fields**: `email` (login email, unique), `auth_user_id` (Neon Auth user id, bound on first verified sign-in), `is_active`, `created_at`.
+- New table `app_meta` (key/value) replaces `meta` in localStorage (`first_used_at`, `last_export_at`).
+- `owner_user_id` has no foreign key on purpose, so imports with unknown owners do not fail.
+- Hard delete is refused server-side except for demo records (`demo_` ids); everything else stays soft-delete (BR-08).
+
+### Structure
+- `public/` = static site (`index.html`, `core.js`, `app.js`, `fonts/`); `api/` = Vercel functions (`health`, `me`, `state`, `op`); `lib/server.js` = auth + DB + op runner; `db/schema.sql`, `db/add-user.sql`.
+- The single-file `index.html` of v1 is now split into `index.html` + `core.js` + `app.js` + font files (still no build step).
+
 ## v1.1.0 — 2026-12-17
 ### Added
 - Dashboard page (`#/dashboard`, all roles): totals, first-contact-within-48h rate (PRD section 5 metric), flag counts, bar chart of accounts per status, per-owner table, owner filter. Every tile/bar/row opens the list with that filter.
