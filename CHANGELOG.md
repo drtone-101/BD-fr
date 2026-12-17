@@ -1,5 +1,16 @@
 # CHANGELOG — WAG Franchise Tracker
 
+## v2.1.0 — 2026-12-17 (login ด้วย username)
+Requested by the user: login with a custom username + password instead of email.
+### Data model
+- `app_user.username` (text, unique) added. `email` stays but is no longer used for login.
+- A login account in Neon Auth uses the internal email `<username>@bd-fr.invalid`; `app_user` is matched by `auth_user_id` only.
+### Changed
+- Email sign-up and OTP verification removed (email verification turned off in Neon Auth). Public sign-up is closed after the first admin is created.
+- First-run "bootstrap" form: the first account becomes BD head + Neon Auth admin.
+- New page `#/users` (BD head only): add user, edit name/role, reset password, deactivate/activate. Server: `api/users.js` (Neon Auth admin API), `api/bootstrap.js`.
+- No self-service password reset (no real email); the BD head resets passwords.
+
 ## v2.0.0 — 2026-12-17 (Phase 3: shared database + real login)
 Approved by the user to move beyond Phase 1. Two run modes from the same code:
 - **Server mode** (Vercel + Neon): real login with Neon Auth (email + password, email verified by OTP). Roles come from the database and every write is re-checked on the server with the same `core.js` rules.

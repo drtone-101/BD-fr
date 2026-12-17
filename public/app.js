@@ -51,7 +51,7 @@
     if (r.status === 422) throw new ValidationError(data.errors || {});
     if (r.status === 409 && data.existing) throw new DuplicateError(data.existing);
     if (r.status === 403 && data.error === 'forbidden') throw new PermissionError(data.action || 'op');
-    if (r.status === 401 || (r.status === 403 && (data.error === 'no_role' || data.error === 'email_not_verified'))) {
+    if (r.status === 401 || (r.status === 403 && data.error === 'no_role')) {
       const e = new Error(data.error || 'unauthenticated'); e.auth = data; throw e;
     }
     throw new Error(data.message || data.error || ('HTTP ' + r.status));
@@ -169,7 +169,8 @@
     $('#nav-trash').hidden = !isBD();
     $('.role-seg').hidden = REMOTE; $('#user-select').hidden = REMOTE; $('#role-label').hidden = REMOTE;
     $('#me-box').hidden = !REMOTE;
-    if (REMOTE && me) $('#me-name').textContent = `${me.display_name} · ${me.role}`;
+    if (REMOTE && me) $('#me-name').textContent = `${me.display_name} · ${me.role}${me.is_head ? ' (หัวหน้า)' : ''}`;
+    $('#nav-users').hidden = !(REMOTE && me && me.is_head);
     $('#secnote-local').hidden = REMOTE; $('#secnote-server').hidden = !REMOTE;
     $$('.role-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.role === prefs.role)));
     const users = store.listUsers(prefs.role);
@@ -595,6 +596,78 @@
       <div id="tip" class="tip" role="tooltip" hidden></div>`;
   }
 
+  /* ---------- USERS (server mode, BD head only) ---------- */
+  async function renderUsers() {
+    if (!(REMOTE && me && me.is_head)) { go('list'); return; }
+    const app = $('#app');
+    app.innerHTML = '<div class="muted" style="padding:20px">กำลังโหลด…</div>';
+    let users = [];
+    try { users = (await api('/api/users')).users; } catch (err) { showErrors(err); return; }
+    if (parseRoute().name !== 'users') return;
+    const roleOpts = sel => ['BD', 'MKT', 'CS'].map(r => opt(r, r, sel)).join('');
+    app.innerHTML = `<h1>ผู้ใช้งาน</h1>
+      <div class="muted small" style="margin:-6px 0 12px">เฉพาะหัวหน้า BD · BD แก้ไขข้อมูลได้ทั้งหมด, MKT/CS ดู + คอมเมนต์ · ผู้ใช้เปลี่ยนรหัสผ่านเองไม่ได้ ให้หัวหน้าตั้งรหัสใหม่ให้</div>
+      <div class="dash-grid">
+        <div class="card"><table class="list"><thead><tr><th>ชื่อ</th><th>username</th><th>บทบาท</th><th>สถานะ</th><th></th></tr></thead><tbody>
+        ${users.map(u => `<tr><td class="name-cell"><div class="nm">${esc(u.display_name)}${u.is_head ? '<span class="badge franchisee">หัวหน้า</span>' : ''}</div></td>
+          <td>${esc(u.username || '—')}</td><td>${esc(u.role)}</td>
+          <td>${u.is_active ? (u.has_login ? '<span class="flag info">ใช้งาน</span>' : '<span class="flag muted">ไม่มีบัญชี login</span>') : '<span class="flag danger">ปิดใช้งาน</span>'}</td>
+          <td style="text-align:right;white-space:nowrap">
+            <button class="btn sm" data-user-edit="${esc(u.user_id)}" data-name="${esc(u.display_name)}" data-role="${esc(u.role)}" data-head="${u.is_head ? 1 : 0}">แก้ไข</button>
+            ${u.has_login ? `<button class="btn sm" data-user-pass="${esc(u.user_id)}" data-name="${esc(u.display_name)}">ตั้งรหัสใหม่</button>` : ''}
+            ${u.user_id === me.user_id ? '' : `<button class="btn sm ${u.is_active ? 'danger' : ''}" data-user-active="${esc(u.user_id)}" data-to="${u.is_active ? 0 : 1}">${u.is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
+          </td></tr>`).join('')}
+        </tbody></table></div>
+        <form class="card pad" id="f-user-new" novalidate><h2>เพิ่มผู้ใช้</h2>
+          <div class="fg"><label for="nu-name">ชื่อที่แสดง</label><input id="nu-name" required><div class="err" data-err="display_name"></div></div>
+          <div class="fg"><label for="nu-user">ชื่อผู้ใช้ (a-z, 0-9, . _ -)</label><input id="nu-user" autocapitalize="none" spellcheck="false" autocomplete="off" required><div class="err" data-err="username"></div></div>
+          <div class="fg"><label for="nu-role">บทบาท</label><select id="nu-role">${roleOpts('BD')}</select><div class="err" data-err="role"></div></div>
+          <div class="fg"><label><input type="checkbox" id="nu-head" style="width:auto"> หัวหน้า BD (จัดการผู้ใช้ได้)</label></div>
+          <div class="fg"><label for="nu-pass">รหัสผ่านเริ่มต้น (อย่างน้อย 8 ตัวอักษร)</label><input id="nu-pass" type="password" autocomplete="new-password" required><div class="err" data-err="password"></div></div>
+          <button class="btn primary" type="submit">เพิ่มผู้ใช้</button>
+          <div class="muted small" style="margin-top:8px">แจ้ง username และรหัสผ่านให้ผู้ใช้ทางช่องทางส่วนตัว</div>
+        </form>
+      </div>`;
+  }
+  async function usersCall(body, scope) {
+    try { await api('/api/users', body); toast('บันทึกแล้ว'); renderUsers(); return true; }
+    catch (err) {
+      if (err instanceof ValidationError && scope) { for (const [k, m] of Object.entries(err.errors)) { const el = $(`[data-err="${k}"]`, scope); if (el) el.textContent = m; else toast(m, 'error'); } }
+      else showErrors(err);
+      return false;
+    }
+  }
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'f-user-new') return;
+    e.preventDefault();
+    const f = e.target; $$('[data-err]', f).forEach(x => { x.textContent = ''; });
+    const btn = $('button[type=submit]', f); btn.disabled = true;
+    await usersCall({ action: 'create', display_name: $('#nu-name').value, username: $('#nu-user').value.trim().toLowerCase(), role: $('#nu-role').value, is_head: $('#nu-head').checked, password: $('#nu-pass').value }, f);
+    btn.disabled = false;
+  });
+  document.addEventListener('click', e => {
+    const ed = e.target.closest('[data-user-edit]');
+    if (ed) {
+      openModal({ title: 'แก้ไขผู้ใช้', body: `<div class="fg"><label for="eu-name">ชื่อที่แสดง</label><input id="eu-name" value="${esc(ed.dataset.name)}"></div>
+          <div class="fg"><label for="eu-role">บทบาท</label><select id="eu-role">${['BD', 'MKT', 'CS'].map(r => opt(r, r, ed.dataset.role)).join('')}</select><div class="err" data-err="role"></div></div>
+          <div class="fg"><label><input type="checkbox" id="eu-head" style="width:auto" ${ed.dataset.head === '1' ? 'checked' : ''}> หัวหน้า BD</label></div>`,
+        actions: [{ label: 'ยกเลิก', onClick: closeModal }, { label: 'บันทึก', kind: 'primary', onClick: async m => {
+          if (await usersCall({ action: 'update', user_id: ed.dataset.userEdit, display_name: $('#eu-name', m).value, role: $('#eu-role', m).value, is_head: $('#eu-head', m).checked }, m)) closeModal();
+        } }] });
+      return;
+    }
+    const pw = e.target.closest('[data-user-pass]');
+    if (pw) {
+      openModal({ title: 'ตั้งรหัสผ่านใหม่: ' + pw.dataset.name, body: `<div class="fg"><label for="rp-pass">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label><input id="rp-pass" type="password" autocomplete="new-password"><div class="err" data-err="password"></div></div>`,
+        actions: [{ label: 'ยกเลิก', onClick: closeModal }, { label: 'ตั้งรหัสผ่าน', kind: 'primary', onClick: async m => {
+          if (await usersCall({ action: 'reset_password', user_id: pw.dataset.userPass, password: $('#rp-pass', m).value }, m)) closeModal();
+        } }] });
+      return;
+    }
+    const ac = e.target.closest('[data-user-active]');
+    if (ac) usersCall({ action: 'set_active', user_id: ac.dataset.userActive, active: ac.dataset.to === '1' });
+  });
+
   /* ---------- TRASH ---------- */
   function renderTrash() {
     if (!isBD()) { go('list'); return; }
@@ -619,6 +692,7 @@
     else if (r.name === 'dashboard') renderDashboard();
     else if (r.name === 'data') renderData();
     else if (r.name === 'trash') renderTrash();
+    else if (r.name === 'users') renderUsers();
     else renderList();
     if (!(opts && opts.keepScroll)) window.scrollTo(0, 0);
   }
@@ -725,72 +799,65 @@
   }
 
   /* ---------- login screen (server mode) ---------- */
-  function renderLogin(step = 'signin', email = '', msg = '') {
+  const LOGIN_DOMAIN = 'bd-fr.invalid'; // must match lib/server.js
+  const toLoginEmail = u => `${String(u).trim().toLowerCase()}@${LOGIN_DOMAIN}`;
+  let needsBootstrap = false;
+  function renderLogin(step = 'signin', username = '', msg = '') {
     $('#banners').innerHTML = '';
     document.body.classList.add('signed-out');
     const box = (title, inner) => `<div class="card pad login"><div class="login-brand">Lodon Wash &amp; GO · Franchise Tracker</div><h1>${title}</h1>${msg ? `<div class="err-summary" role="alert">${esc(msg)}</div>` : ''}${inner}</div>`;
     const forms = {
       signin: box('เข้าสู่ระบบ', `<form id="f-auth" data-step="signin">
-          <div class="fg"><label for="a-email">อีเมล</label><input id="a-email" type="email" autocomplete="username" required value="${esc(email)}"></div>
+          <div class="fg"><label for="a-user">ชื่อผู้ใช้ (username)</label><input id="a-user" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(username)}"></div>
           <div class="fg"><label for="a-pass">รหัสผ่าน</label><input id="a-pass" type="password" autocomplete="current-password" required></div>
           <button class="btn primary" type="submit" style="width:100%;justify-content:center">เข้าสู่ระบบ</button></form>
-        <div class="login-alt">ยังไม่มีบัญชี? <button class="linkish" data-step="signup">ลงทะเบียนครั้งแรก</button></div>
-        <div class="muted small">เข้าใช้ได้เฉพาะอีเมลที่ผู้ดูแลเพิ่มสิทธิ์ (BD / MKT / CS) ไว้แล้ว</div>`),
-      signup: box('ลงทะเบียนครั้งแรก', `<form id="f-auth" data-step="signup">
+        <div class="muted small" style="margin-top:12px">ยังไม่มีบัญชีหรือลืมรหัสผ่าน ติดต่อหัวหน้า BD</div>`),
+      bootstrap: box('ตั้งค่าผู้ดูแลคนแรก', `<p class="muted small">ระบบยังไม่มีผู้ใช้ บัญชีที่สร้างตรงนี้จะเป็น <b>หัวหน้า BD</b> ที่เพิ่มผู้ใช้คนอื่นได้ ทำได้ครั้งเดียวเท่านั้น</p>
+        <form id="f-auth" data-step="bootstrap">
           <div class="fg"><label for="a-name">ชื่อที่แสดง</label><input id="a-name" required></div>
-          <div class="fg"><label for="a-email">อีเมลบริษัท (ตามที่ผู้ดูแลเพิ่มไว้)</label><input id="a-email" type="email" autocomplete="username" required value="${esc(email)}"></div>
-          <div class="fg"><label for="a-pass">ตั้งรหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label><input id="a-pass" type="password" minlength="8" autocomplete="new-password" required></div>
-          <button class="btn primary" type="submit" style="width:100%;justify-content:center">ลงทะเบียน</button></form>
-        <div class="login-alt"><button class="linkish" data-step="signin">กลับไปเข้าสู่ระบบ</button></div>`),
-      verify: box('ยืนยันอีเมล', `<p class="muted">ระบบส่งรหัส 6 หลักไปที่ <b>${esc(email)}</b> แล้ว (ผู้ส่ง: Neon Auth) กรอกรหัสเพื่อยืนยันอีเมล</p>
-        <form id="f-auth" data-step="verify" data-email="${esc(email)}">
-          <div class="fg"><label for="a-otp">รหัสยืนยัน</label><input id="a-otp" inputmode="numeric" autocomplete="one-time-code" required></div>
-          <button class="btn primary" type="submit" style="width:100%;justify-content:center">ยืนยัน</button></form>
-        <div class="login-alt"><button class="linkish" data-resend="${esc(email)}">ส่งรหัสใหม่</button> · <button class="linkish" data-step="signin">กลับ</button></div>`),
-      norole: box('ยังไม่ได้รับสิทธิ์ใช้งาน', `<p>บัญชี <b>${esc(email)}</b> เข้าสู่ระบบได้แล้ว แต่ยังไม่ได้รับบทบาท (BD / MKT / CS)</p>
-        <p class="muted">แจ้งผู้ดูแลระบบให้เพิ่มอีเมลนี้ แล้วกด "ลองอีกครั้ง"</p>
+          <div class="fg"><label for="a-user">ชื่อผู้ใช้ (a-z, 0-9, . _ -)</label><input id="a-user" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9][a-z0-9._\\-]{2,29}" required></div>
+          <div class="fg"><label for="a-pass">รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label><input id="a-pass" type="password" minlength="8" autocomplete="new-password" required></div>
+          <button class="btn primary" type="submit" style="width:100%;justify-content:center">สร้างบัญชีผู้ดูแล</button></form>`),
+      norole: box('ยังไม่ได้รับสิทธิ์ใช้งาน', `<p>บัญชี <b>${esc(username)}</b> ยังไม่มีบทบาทในระบบ หรือถูกปิดการใช้งาน</p>
+        <p class="muted">ติดต่อหัวหน้า BD แล้วกด "ลองอีกครั้ง"</p>
         <div class="btn-row"><button class="btn primary" data-retry>ลองอีกครั้ง</button><button class="btn" data-action="sign-out">ออกจากระบบ</button></div>`)
     };
     $('#app').innerHTML = `<div class="login-wrap">${forms[step]}</div>`;
-    const f = $('#f-auth'); if (f) { const first = $('input', f); if (first && !first.value) first.focus(); else { const p = $('input[type=password], #a-otp', f); if (p) p.focus(); } }
+    const f = $('#f-auth'); if (f) { const first = $('input', f); if (first && !first.value) first.focus(); else { const p = $('input[type=password]', f); if (p) p.focus(); } }
   }
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'f-auth') return;
     e.preventDefault();
     const f = e.target, step = f.dataset.step, btn = $('button[type=submit]', f);
     btn.disabled = true;
-    const email = ($('#a-email', f) || {}).value || f.dataset.email || '';
+    const username = $('#a-user', f).value.trim().toLowerCase();
+    const password = $('#a-pass', f).value;
     try {
       if (step === 'signin') {
-        const r = await Auth.req('/sign-in/email', { email, password: $('#a-pass', f).value });
-        if (!r.ok) {
-          if (r.data && /EMAIL_NOT_VERIFIED/i.test(r.data.code || '')) return renderLogin('verify', email);
-          return renderLogin('signin', email, 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
-        }
+        const r = await Auth.req('/sign-in/email', { email: toLoginEmail(username), password });
+        if (!r.ok) return renderLogin('signin', username, r.status === 403 ? 'บัญชีนี้ถูกปิดการใช้งาน' : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
         return boot();
       }
-      if (step === 'signup') {
-        const r = await Auth.req('/sign-up/email', { email, password: $('#a-pass', f).value, name: $('#a-name', f).value });
-        if (!r.ok) return renderLogin('signup', email, (r.data && r.data.message) || 'ลงทะเบียนไม่สำเร็จ');
-        return renderLogin('verify', email);
+      if (step === 'bootstrap') {
+        if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username) || username.startsWith('demo')) return renderLogin('bootstrap', '', 'ชื่อผู้ใช้ไม่ถูกรูปแบบ');
+        const name = $('#a-name', f).value.trim();
+        const r = await Auth.req('/sign-up/email', { email: toLoginEmail(username), password, name });
+        if (!r.ok) return renderLogin('bootstrap', '', (r.data && r.data.message) || 'สร้างบัญชีไม่สำเร็จ');
+        Auth.jwt = null;
+        await api('/api/bootstrap', { display_name: name });
+        return boot();
       }
-      if (step === 'verify') {
-        const r = await Auth.req('/email-otp/verify-email', { email, otp: $('#a-otp', f).value.trim() });
-        if (!r.ok) return renderLogin('verify', email, 'รหัสไม่ถูกต้องหรือหมดอายุ');
-        return (await Auth.token()) ? boot() : renderLogin('signin', email, 'ยืนยันอีเมลแล้ว กรุณาเข้าสู่ระบบ');
-      }
+    } catch (err) {
+      renderLogin(step, username, 'เกิดข้อผิดพลาด: ' + err.message);
     } finally { btn.disabled = false; }
   });
   document.addEventListener('click', async e => {
-    const s = e.target.closest('[data-step]'); if (s && !s.closest('form')) { e.preventDefault(); renderLogin(s.dataset.step, ($('#a-email') || {}).value || ''); return; }
-    const rs = e.target.closest('[data-resend]');
-    if (rs) { await Auth.req('/email-otp/send-verification-otp', { email: rs.dataset.resend, type: 'email-verification' }); toast('ส่งรหัสใหม่แล้ว'); return; }
     if (e.target.closest('[data-retry]')) boot();
   });
 
   async function detectServer() {
     if (!/^https?:$/.test(location.protocol)) return false;
-    try { const r = await fetch('/api/health', { cache: 'no-store' }); return r.ok && (await r.json()).mode === 'server'; }
+    try { const r = await fetch('/api/health', { cache: 'no-store' }); if (!r.ok) return false; const h = await r.json(); needsBootstrap = !!h.needsBootstrap; return h.mode === 'server'; }
     catch { return false; }
   }
   async function boot() {
@@ -806,11 +873,10 @@
     $('.role-seg').hidden = true; $('#user-select').hidden = true; $('#role-label').hidden = true;
     $('#secnote-local').hidden = true; $('#secnote-server').hidden = false;
     $('#app').innerHTML = '<div class="muted" style="padding:40px;text-align:center">กำลังโหลด…</div>';
-    if (!(await Auth.token())) return renderLogin('signin');
+    if (!(await Auth.token())) return renderLogin(needsBootstrap ? 'bootstrap' : 'signin');
     try { await syncState(); }
     catch (err) {
-      if (err.auth && err.auth.error === 'no_role') return renderLogin('norole', err.auth.email || '');
-      if (err.auth && err.auth.error === 'email_not_verified') return renderLogin('verify', err.auth.email || '');
+      if (err.auth && err.auth.error === 'no_role') return renderLogin('norole', err.auth.username || '');
       if (err.message === 'signed_out') return;
       return renderLogin('signin', '', 'เชื่อมต่อ server ไม่ได้: ' + err.message);
     }

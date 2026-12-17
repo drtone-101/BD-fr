@@ -8,10 +8,12 @@
 | **Server** (ใช้จริง) | URL บน Vercel | Neon Postgres (ข้อมูลชุดเดียวกันทุกคน) | login ด้วย Neon Auth, บทบาทมาจากตาราง `app_user`, server ตรวจทุกการแก้ไข |
 | **Local** (ทดลอง/offline) | ดับเบิลคลิก `public/index.html` | localStorage ของเครื่องนั้น | สลับบทบาทบนหน้าจอ (ไม่ใช่ security) |
 
-## เพิ่มผู้ใช้ (server mode)
-1. รัน `db/add-user.sql` ใน Neon SQL editor (ใส่ชื่อ, บทบาท BD/MKT/CS, อีเมล)
-2. ให้ผู้ใช้เปิดเว็บ → "ลงทะเบียนครั้งแรก" ด้วยอีเมลเดียวกัน → กรอกรหัสยืนยันจากอีเมล
-3. ถอนสิทธิ์: `update app_user set is_active = false where email = '...'`
+## ผู้ใช้งาน (server mode) — login ด้วย username + รหัสผ่าน
+1. ครั้งแรก: เปิดเว็บ → ฟอร์ม "ตั้งค่าผู้ดูแลคนแรก" → ตั้ง username + รหัสผ่าน → กลายเป็นหัวหน้า BD (admin)
+2. หัวหน้า BD เพิ่มคนอื่นที่เมนู **ผู้ใช้งาน** (username, ชื่อที่แสดง, บทบาท BD/MKT/CS, รหัสผ่านเริ่มต้น) แล้วส่ง username/รหัสให้เจ้าตัวเอง
+3. รีเซ็ตรหัสผ่าน / ปิด-เปิดสิทธิ์ ทำในหน้าเดียวกัน (ไม่ลบผู้ใช้ เพื่อเก็บประวัติ)
+- เบื้องหลัง: Neon Auth ไม่มี username login จึงแปลง username เป็นอีเมลภายใน `username@bd-fr.invalid` (ส่งเมลไม่ได้จริง) ⇒ ไม่มี "ลืมรหัสผ่าน" ทางอีเมล ต้องให้หัวหน้า BD รีเซ็ต
+- username: a-z 0-9 . _ - ยาว 3–30 ตัว (ตัวพิมพ์เล็ก)
 
 ## Environment variables (Vercel)
 - `DATABASE_URL` — Neon pooled connection string (secret)

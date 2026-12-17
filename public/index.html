@@ -281,6 +281,7 @@ body.signed-out .nav, body.signed-out #me-box { display: none !important; }
     <a href="#/dashboard" data-route="dashboard">Dashboard</a>
     <a href="#/data" data-route="data">นำเข้า/ส่งออก</a>
     <a href="#/trash" data-route="trash" id="nav-trash">ถังขยะ</a>
+    <a href="#/users" data-route="users" id="nav-users" hidden>ผู้ใช้งาน</a>
   </nav>
   <span class="spacer"></span>
   <div class="role-box">
@@ -294,7 +295,7 @@ body.signed-out .nav, body.signed-out #me-box { display: none !important; }
   </div>
 </header>
 <div class="secnote" role="note">
-  <span id="secnote-server" hidden><strong>เชื่อมฐานข้อมูลกลางแล้ว:</strong> ทุกคนเห็นข้อมูลชุดเดียวกัน สิทธิ์ BD / MKT / CS ถูกตรวจที่ server ตามบัญชีที่ login · ห้ามเก็บเลขบัตรประชาชน</span>
+  <span id="secnote-server" hidden><strong>เชื่อมฐานข้อมูลกลางแล้ว:</strong> ทุกคนเห็นข้อมูลชุดเดียวกัน สิทธิ์ BD / MKT / CS ถูกตรวจที่ server ตามบัญชีผู้ใช้ที่ login · ห้ามเก็บเลขบัตรประชาชน</span>
   <span id="secnote-local"><strong>⚠ ไม่ใช่ระบบความปลอดภัย:</strong> การสลับบทบาทเป็นการจำกัดสิทธิ์บนหน้าจอเท่านั้น ใครเปิดไฟล์นี้ได้ก็สลับบทบาทได้ ·
   <strong>ข้อมูลอยู่ในเครื่องนี้:</strong> เก็บใน localStorage ของเบราว์เซอร์นี้ ไม่แชร์ข้ามเครื่อง</span>
 </div>
