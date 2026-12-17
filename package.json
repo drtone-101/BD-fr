@@ -1,8 +1,10 @@
 {
   "name": "bd-fr",
   "private": true,
-  "description": "WAG Franchise Tracker — BD internal tool (Lodon Wash & GO)",
-  "engines": { "node": ">=20" },
+  "description": "WAG Franchise Tracker \u2014 BD internal tool (Lodon Wash & GO)",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "test": "node --test tests/rules.test.js tests/server.test.js"
   },

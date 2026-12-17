@@ -20,11 +20,11 @@
   }
   let lastSync = 0;
 
-  /* ---------- auth (Neon Auth via same-origin proxy at /auth) ---------- */
+  /* ---------- auth (Neon Auth via same-origin proxy at /api/auth) ---------- */
   const Auth = {
     jwt: null, exp: 0,
     async req(path, body) {
-      const r = await fetch('/auth' + path, {
+      const r = await fetch('/api/auth' + path, {
         method: body ? 'POST' : 'GET', credentials: 'same-origin',
         headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined
       });
