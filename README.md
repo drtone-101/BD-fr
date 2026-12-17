@@ -17,7 +17,7 @@
 
 ## Environment variables (Vercel)
 - `DATABASE_URL` — Neon pooled connection string (secret)
-- `NEON_AUTH_BASE_URL` — Neon Auth base URL (used by `api/auth/[...path].js`, the same-origin auth proxy)
+- `NEON_AUTH_BASE_URL` — Neon Auth base URL (used by `api/auth-proxy.js` via rewrite `/api/auth/*`, the same-origin auth proxy)
 
 ## Tests
 - `npm test` — business rules (PRD §7, §10) + server permission tests

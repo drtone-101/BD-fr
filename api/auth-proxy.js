@@ -5,7 +5,12 @@ const PASS_REQ = ['content-type', 'cookie', 'authorization', 'user-agent', 'acce
 const PASS_RES = ['content-type', 'set-auth-jwt', 'set-auth-token', 'cache-control'];
 
 module.exports = async (req, res) => {
-  const sub = String(req.url || '').replace(/^\/api\/auth/, '');
+  // vercel.json rewrites /api/auth/<path> to /api/auth-proxy?p=<path> (plain Vercel functions have no multi-segment catch-all).
+  const u = new URL(String(req.url || '/'), 'http://x');
+  const p = u.searchParams.get('p') || '';
+  u.searchParams.delete('p');
+  const qs = u.searchParams.toString();
+  const sub = '/' + p.replace(/^\/+/, '') + (qs ? '?' + qs : '');
   if (!BASE || !/^\/[A-Za-z0-9\-_/.?=&%]*$/.test(sub)) { res.statusCode = 400; return res.end('bad request'); }
   const headers = {};
   for (const h of PASS_REQ) if (req.headers[h]) headers[h] = req.headers[h];
